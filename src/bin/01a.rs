@@ -1,23 +1,14 @@
-use std::collections::HashMap;
-use std::io::prelude::*;
+use aoc_2026::common::parse_lines;
+use aoc_2026::day01::{ID, get_id_counts, get_ids_sorted_by_count};
 
 fn main() {
-    let lines = std::io::stdin().lock().lines().map(Result::unwrap);
-    let ids = lines.map(|line| line.parse().unwrap());
+    let ids = parse_lines::<ID>();
 
-    // Get counts for each ID
-    let mut id_counts = HashMap::<u32, usize>::new();
-    for id in ids {
-        *id_counts.entry(id).or_default() += 1;
-    }
+    let id_counts = get_id_counts(ids);
+    let sorted_ids = get_ids_sorted_by_count(&id_counts);
 
     // Get 3 most common IDs
-    let mut id_counts: Vec<_> = id_counts
-        .into_iter()
-        .map(|(id, count)| (count, id))
-        .collect();
-    id_counts.sort_unstable();
-    let [(_, a), (_, b), (_, c)] = id_counts
+    let [(a, _), (b, _), (c, _)] = sorted_ids
         .last_chunk::<3>()
         .expect("Not enough distinct IDs");
 
