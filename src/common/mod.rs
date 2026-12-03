@@ -1,6 +1,12 @@
 use std::io::prelude::*;
 use std::str::FromStr;
 
+pub fn read_line() -> String {
+    let mut line = String::new();
+    std::io::stdin().lock().read_line(&mut line).unwrap();
+    line
+}
+
 pub fn read_lines() -> impl Iterator<Item = String> {
     std::io::stdin().lock().lines().map(Result::unwrap)
 }
