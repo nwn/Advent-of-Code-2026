@@ -2,9 +2,7 @@ use std::io::prelude::*;
 use std::str::FromStr;
 
 pub fn read_line() -> String {
-    let mut line = String::new();
-    std::io::stdin().lock().read_line(&mut line).unwrap();
-    line
+    read_lines().next().expect("No line to read")
 }
 
 pub fn read_lines() -> impl Iterator<Item = String> {
