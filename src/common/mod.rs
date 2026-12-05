@@ -1,6 +1,10 @@
 use std::io::prelude::*;
 use std::str::FromStr;
 
+pub mod grid;
+
+pub use grid::Grid;
+
 pub fn read_line() -> String {
     read_lines().next().expect("No line to read")
 }
@@ -14,4 +18,9 @@ pub fn parse_lines<T: FromStr>() -> impl Iterator<Item = T> {
         line.parse()
             .unwrap_or_else(|_| panic!("Failed to parse line {line:?}"))
     })
+}
+
+pub fn parse_grid() -> Grid<u8> {
+    Grid::from_data(read_lines().map(|line| line.into_bytes().into_iter()))
+        .expect("Failed to parse grid")
 }
