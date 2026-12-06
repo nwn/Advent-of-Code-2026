@@ -1,0 +1,116 @@
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct Point2<T> {
+    pub x: T,
+    pub y: T,
+}
+
+#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct Vector2<T> {
+    pub x: T,
+    pub y: T,
+}
+
+impl<T> Point2<T> {
+    pub fn new(x: T, y: T) -> Point2<T> {
+        Point2 { x, y }
+    }
+}
+
+impl<T> Vector2<T> {
+    pub fn new(x: T, y: T) -> Vector2<T> {
+        Vector2 { x, y }
+    }
+}
+
+impl<T: std::ops::Neg<Output = T>> std::ops::Neg for Vector2<T> {
+    type Output = Vector2<T::Output>;
+
+    fn neg(self) -> Self::Output {
+        Vector2 {
+            x: -self.x,
+            y: -self.y,
+        }
+    }
+}
+
+impl<T: Default> Point2<T> {
+    pub fn origin() -> Point2<T> {
+        Default::default()
+    }
+}
+
+impl<T: Default> Vector2<T> {
+    pub fn zero() -> Vector2<T> {
+        Default::default()
+    }
+}
+
+impl<S, T: std::ops::Add<S>> std::ops::Add<Vector2<S>> for Point2<T> {
+    type Output = Point2<T::Output>;
+
+    fn add(self, rhs: Vector2<S>) -> Self::Output {
+        Point2 {
+            x: self.x + rhs.x,
+            y: self.y + rhs.y,
+        }
+    }
+}
+
+impl<S, T: std::ops::Add<S>> std::ops::Add<Point2<S>> for Vector2<T> {
+    type Output = Point2<T::Output>;
+
+    fn add(self, rhs: Point2<S>) -> Self::Output {
+        Point2 {
+            x: self.x + rhs.x,
+            y: self.y + rhs.y,
+        }
+    }
+}
+
+impl<S, T: std::ops::Sub<S>> std::ops::Sub<Vector2<S>> for Point2<T> {
+    type Output = Point2<T::Output>;
+
+    fn sub(self, rhs: Vector2<S>) -> Self::Output {
+        Point2 {
+            x: self.x - rhs.x,
+            y: self.y - rhs.y,
+        }
+    }
+}
+
+impl<S, T: std::ops::Sub<S>> std::ops::Sub<Point2<S>> for Point2<T> {
+    type Output = Vector2<T::Output>;
+
+    fn sub(self, rhs: Point2<S>) -> Self::Output {
+        Vector2 {
+            x: self.x - rhs.x,
+            y: self.y - rhs.y,
+        }
+    }
+}
+
+impl<S, T: std::ops::Sub<S>> std::ops::Sub<Vector2<S>> for Vector2<T> {
+    type Output = Vector2<T::Output>;
+
+    fn sub(self, rhs: Vector2<S>) -> Self::Output {
+        Vector2 {
+            x: self.x - rhs.x,
+            y: self.y - rhs.y,
+        }
+    }
+}
+
+impl<T: std::ops::Neg<Output = T>> Vector2<T> {
+    /// Rotates the given vector by 90 degress clockwise.
+    ///
+    /// Note that the clockwise direction is assuming the X-axis points right and the Y-axis points
+    /// down, as is the typical coordinate system on computer screens. In the standard mathematical
+    /// coordinate system, where the Y-axis points up, this would be considered a counter-clockwise
+    /// rotation.
+    pub fn rotate_cw(self) -> Vector2<T> {
+        Vector2 {
+            x: -self.y,
+            y: self.x,
+        }
+    }
+}

@@ -2,6 +2,7 @@ use std::io::prelude::*;
 use std::str::FromStr;
 
 pub mod grid;
+pub mod geometry;
 
 pub use grid::Grid;
 
