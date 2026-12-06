@@ -1,6 +1,35 @@
 use aoc_2026::common::read_lines;
 use std::collections::HashSet;
 
+use aoc_2026::common::parse_grid;
+
+fn main_brute_force() {
+    let grid = parse_grid();
+
+    let mut count = 0;
+    for y0 in 0..grid.height() {
+        for x0 in 0..grid.width() {
+            for y1 in y0..grid.height() {
+                for x1 in (x0 + 1)..grid.width() {
+                    let top_left = grid.get(x0, y0) == Some(&b'#');
+                    let top_right = grid.get(x1, y1) == Some(&b'#');
+
+                    let xd = x1 - x0;
+                    let yd = y1 - y0;
+                    let bottom_left = grid.get(x0.wrapping_sub(yd), y0 + xd) == Some(&b'#');
+                    let bottom_right = grid.get(x1.wrapping_sub(yd), y1 + xd) == Some(&b'#');
+
+                    if top_left && top_right && bottom_left && bottom_right {
+                        count += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    println!("{count}");
+}
+
 fn main() {
     let mut trees = vec![];
 
