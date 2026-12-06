@@ -5,12 +5,10 @@ fn main() {
 
     let mut count = 0;
     for y in 0..grid.height() {
-        for x in 0..grid.width() {
-            for s in 1..grid.height() {
-                let x0 = x;
+        for x0 in 0..grid.width() {
+            for x1 in (x0 + 1)..grid.width() {
                 let y0 = y;
-                let x1 = x + s;
-                let y1 = y + s;
+                let y1 = y + (x1 - x0);
 
                 let top_left = grid.get(x0, y0) == Some(&b'#');
                 let top_right = grid.get(x1, y0) == Some(&b'#');
