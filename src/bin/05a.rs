@@ -1,4 +1,4 @@
-use aoc_2026::common::read_line;
+use aoc_2026::common::{compute_closure, read_line};
 use aoc_2026::day05::{INITIAL_VALUE, Number, Operation};
 use std::collections::HashSet;
 
@@ -8,23 +8,21 @@ fn main() {
         .map(|word| word.parse().unwrap())
         .collect();
 
-    let mut final_values = HashSet::new();
+    const DEPTH_LIMIT: u32 = 3;
 
-    let value_0 = INITIAL_VALUE;
-    final_values.insert(value_0);
-    for button_1 in &buttons {
-        let value_1 = button_1.apply(value_0);
-        final_values.insert(value_1);
-        for button_2 in &buttons {
-            let value_2 = button_2.apply(value_1);
-            final_values.insert(value_2);
-            for button_3 in &buttons {
-                let value_3 = button_3.apply(value_2);
-                final_values.insert(value_3);
+    let successors = |(value, depth)| {
+        buttons.iter().flat_map(move |operation| {
+            if depth < DEPTH_LIMIT {
+                Some((operation.apply(value), depth + 1))
+            } else {
+                None
             }
-        }
-    }
+        })
+    };
 
-    let sum: Number = final_values.iter().sum();
+    let reachable_states = compute_closure((INITIAL_VALUE, 0), successors);
+    let reachable_values: HashSet<Number> = reachable_states.into_iter().map(|(value, _depth)| value).collect();
+
+    let sum: Number = reachable_values.iter().sum();
     println!("{sum}");
 }
