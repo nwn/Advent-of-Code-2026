@@ -1,4 +1,6 @@
-type Number = i64;
+pub type Number = i64;
+
+pub const INITIAL_VALUE: Number = 0;
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum Operation {
@@ -11,39 +13,29 @@ pub enum Operation {
 }
 
 impl Operation {
-    pub const INITIAL_VALUE: &str = "0";
-
-    pub fn apply(&self, input: &str) -> String {
+    pub fn apply(&self, input: Number) -> Number {
         match *self {
             Operation::Append(suffix) => {
-                let prefix = if input == Self::INITIAL_VALUE { "" } else { input };
-                format!("{prefix}{suffix}")
+                // Calculate the length of `suffix` when written in decimal.
+                let shift = suffix.checked_ilog10().unwrap_or(0) + 1;
+                input * (10 as Number).pow(shift) + suffix
             }
             Operation::Multiply(rhs) => {
-                let lhs: i64 = input.parse().unwrap();
-                (lhs * rhs).to_string()
+                input * rhs
             }
             Operation::Divide(rhs) => {
-                let lhs: i64 = input.parse().unwrap();
-                (lhs / rhs).to_string()
+                input / rhs
             }
             Operation::Replace(lhs, rhs) => {
                 let from = lhs.to_string();
                 let to = rhs.to_string();
-                input.replace(&from, &to)
+                input.to_string().replace(&from, &to).parse().unwrap()
             }
             Operation::Octal => {
-                let value: Number = input.parse().unwrap();
-                format!("{value:o}")
+                format!("{input:o}").parse().unwrap()
             }
             Operation::Backspace => {
-                let mut string = input.to_string();
-                string.pop();
-                if string.is_empty() {
-                    String::from(Self::INITIAL_VALUE)
-                } else {
-                    string
-                }
+                input / 10
             }
         }
     }
