@@ -1,6 +1,7 @@
-pub type Number = i64;
+pub type Number = u64;
 
 pub const INITIAL_VALUE: Number = 0;
+pub const MAXIMUM_VALUE: Number = 9999;
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum Operation {
@@ -13,6 +14,7 @@ pub enum Operation {
 }
 
 impl Operation {
+    /// Compute the result of applying this operation to the given value.
     pub fn apply(&self, input: Number) -> Number {
         match *self {
             Operation::Append(suffix) => {
@@ -37,6 +39,16 @@ impl Operation {
             Operation::Backspace => {
                 input / 10
             }
+        }
+    }
+
+    /// Compute the result as with `apply`, but enforcing the maximum value on the result.
+    pub fn apply_truncated(&self, input: Number) -> Option<Number> {
+        let result = self.apply(input);
+        if result <= MAXIMUM_VALUE {
+            Some(result)
+        } else {
+            None
         }
     }
 }
