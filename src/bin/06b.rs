@@ -18,85 +18,21 @@ fn main() {
         }
     }
 
-    // Find the four corners
-    let mut by_neighbours = HashMap::<usize, Vec<ID>>::new();
-    for (&lhs, neighbours) in &connections {
-        by_neighbours.entry(neighbours.len()).or_default().push(lhs);
+    let mut corners = vec![];
+    for (&light, neighbours) in &connections {
+        if neighbours.len() == 2 {
+            corners.push(light);
+        }
     }
-    let corners = by_neighbours.get(&2).expect("No corners detected");
+    assert!(corners.len() == 4, "Expected exactly 4 corners; didn't find that many");
+
     let corner_a = corners[0];
-    // let corner_b = corners[1];
-    // let corner_c = corners[2];
-    // let corner_d = corners[3];
+    // let distances_from_corner_a = shortest_paths(corner_a, &connections);
 
-    // Calculate the distances from the four corners to each other light.
-    let distances_from_corner_a = shortest_paths(corner_a, &connections);
-    // let distances_from_corner_b = shortest_paths(corner_b, &connections);
-    // let distances_from_corner_c = shortest_paths(corner_c, &connections);
-    // let distances_from_corner_d = shortest_paths(corner_d, &connections);
+    // println!("Edge 1 from {corner_a} is {:?}", compute_edge(corner_a, 0, &connections));
 
-    let mut prev = corner_a;
-    let mut cur = connections[&corner_a][0];
-    while connections[&cur].len() > 2 {
-        for &neighbour in &connections[&cur] {
-            if neighbour != prev && connections[&neighbour].len() <= 3 {
-                prev = cur;
-                cur = neighbour;
-                break;
-            }
-        }
-    }
-    let corner_b = cur;
-    let distances_from_corner_b = shortest_paths(corner_b, &connections);
+    compute_grid(corner_a, &connections);
 
-    let mut prev = corner_a;
-    let mut cur = connections[&corner_a][1];
-    while connections[&cur].len() > 2 {
-        for &neighbour in &connections[&cur] {
-            if neighbour != prev && connections[&neighbour].len() <= 3 {
-                prev = cur;
-                cur = neighbour;
-                break;
-            }
-        }
-    }
-    let corner_d = cur;
-    let distances_from_corner_d = shortest_paths(corner_d, &connections);
-
-    let mut corner_c = None;
-    for &corner in corners {
-        if corner != corner_a && corner != corner_b && corner != corner_d {
-            corner_c = Some(corner);
-            break;
-        }
-    }
-    let corner_c = corner_c.unwrap();
-    let distances_from_corner_c = shortest_paths(corner_c, &connections);
-
-    println!("Corner A is {corner_a:?}");
-    println!("Corner B is {corner_b:?}");
-    println!("Corner C is {corner_c:?}");
-    println!("Corner D is {corner_d:?}");
-
-    for to in corners {
-        println!("Distance from {corner_a} to {to} is {}", distances_from_corner_a[to]);
-        println!("Distance from {corner_b} to {to} is {}", distances_from_corner_b[to]);
-        println!("Distance from {corner_c} to {to} is {}", distances_from_corner_c[to]);
-        println!("Distance from {corner_d} to {to} is {}", distances_from_corner_d[to]);
-    }
-
-    // Find the light that is equidistant from each of the four corners. That's the centre.
-    for &candidate in connections.keys() {
-        let distance_a = distances_from_corner_a[&candidate];
-        let distance_b = distances_from_corner_b[&candidate];
-        let distance_c = distances_from_corner_c[&candidate];
-        let distance_d = distances_from_corner_d[&candidate];
-
-        if distance_a == distance_b && distance_a == distance_c && distance_a == distance_d {
-            println!("{candidate}");
-            break;
-        }
-    }
 }
 
 /// Calculate the distance from the given vertex to each other vertex in the graph.
@@ -116,4 +52,62 @@ fn shortest_paths(from: ID, graph: &HashMap<ID, Vec<ID>>) -> HashMap<ID, Dist> {
         }
     }
     distances
+}
+
+fn compute_edge(starting_corner: ID, next_index: usize, graph: &HashMap<ID, Vec<ID>>) -> Vec<ID> {
+    let mut edge = vec![starting_corner];
+    let mut cur = graph[&starting_corner][next_index];
+    while graph[&cur].len() > 2 {
+        for &neighbour in &graph[&cur] {
+            // println!("CE: {starting_corner}, {cur}, {neighbour}");
+            // println!("    last={:?}, differs_from_last={}, neighbour_len={}", edge.last(), Some(&neighbour) != edge.last(), graph[&neighbour].len());
+            if Some(&neighbour) != edge.last() && graph[&neighbour].len() <= 3 {
+                // println!("    pushing {cur}");
+                edge.push(cur);
+                cur = neighbour;
+                break;
+            }
+        }
+    }
+    edge.push(cur);
+    edge
+}
+
+fn compute_grid(starting_corner: ID, graph: &HashMap<ID, Vec<ID>>) -> Vec<Vec<ID>> {
+    let top_row = compute_edge(starting_corner, 0, graph);
+    let grid_size = top_row.len();
+
+    let mut light_coords: HashMap<ID, (i32, i32)> = top_row.iter().enumerate().map(
+        |(x, &id)| (id, (x as i32, 0))).collect();
+
+    let mut grid = vec![vec![0; grid_size]; grid_size];
+    grid[0] = top_row;
+    for y in 1..grid_size {
+        let prev_row = &grid[y - 1];
+        println!("Previous row: {prev_row:?}");
+        let mut row = vec![0; grid_size];
+
+        for (x, &id_above) in prev_row.iter().enumerate() {
+            println!("At x={x}, id_above={id_above}...");
+            let candidates: Vec<_> = graph[&id_above].iter().copied().filter(|neighbour|
+                Some(neighbour) != prev_row.get(x.wrapping_sub(1)) && Some(neighbour) !=
+                prev_row.get(x + 1) && Some(neighbour) !=
+                grid.get(y.wrapping_sub(2)).and_then(|row| row.get(x))).collect();
+            println!("  candidates = {candidates:?}");
+            assert!(candidates.len() == 1, "Found multiple candidates for next light ID");
+            let id = candidates[0];
+            row[x] = id;
+        }
+        println!("Complete row: {row:?}");
+        grid[y] = row;
+    }
+
+    for row in &grid {
+        for cell in row {
+            print!("{cell} ");
+        }
+        println!();
+    }
+
+    grid
 }
