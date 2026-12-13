@@ -72,20 +72,6 @@ impl<S, T: std::ops::Add<S>> std::ops::Add<Vector2<S>> for Point2<T> {
     }
 }
 
-impl<S, T: std::ops::AddAssign<S>> std::ops::AddAssign<Vector2<S>> for Point2<T> {
-    fn add_assign(&mut self, rhs: Vector2<S>) {
-        self.x += rhs.x;
-        self.y += rhs.y;
-    }
-}
-
-impl<S, T: std::ops::SubAssign<S>> std::ops::SubAssign<Vector2<S>> for Point2<T> {
-    fn sub_assign(&mut self, rhs: Vector2<S>) {
-        self.x -= rhs.x;
-        self.y -= rhs.y;
-    }
-}
-
 impl<S, T: std::ops::Add<S>> std::ops::Add<Point2<S>> for Vector2<T> {
     type Output = Point2<T::Output>;
 
@@ -130,6 +116,20 @@ impl<S, T: std::ops::Sub<S>> std::ops::Sub<Vector2<S>> for Vector2<T> {
     }
 }
 
+impl<S, T: std::ops::AddAssign<S>> std::ops::AddAssign<Vector2<S>> for Point2<T> {
+    fn add_assign(&mut self, rhs: Vector2<S>) {
+        self.x += rhs.x;
+        self.y += rhs.y;
+    }
+}
+
+impl<S, T: std::ops::SubAssign<S>> std::ops::SubAssign<Vector2<S>> for Point2<T> {
+    fn sub_assign(&mut self, rhs: Vector2<S>) {
+        self.x -= rhs.x;
+        self.y -= rhs.y;
+    }
+}
+
 impl<S, T: std::ops::AddAssign<S>> std::ops::AddAssign<Vector2<S>> for Vector2<T> {
     fn add_assign(&mut self, rhs: Vector2<S>) {
         self.x += rhs.x;
@@ -141,6 +141,42 @@ impl<S, T: std::ops::SubAssign<S>> std::ops::SubAssign<Vector2<S>> for Vector2<T
     fn sub_assign(&mut self, rhs: Vector2<S>) {
         self.x -= rhs.x;
         self.y -= rhs.y;
+    }
+}
+
+impl<S: Copy, T: std::ops::Mul<S>> std::ops::Mul<S> for Vector2<T> {
+    type Output = Vector2<T::Output>;
+
+    fn mul(self, rhs: S) -> Self::Output {
+        Vector2 {
+            x: self.x * rhs,
+            y: self.y * rhs,
+        }
+    }
+}
+
+impl<S: Copy, T: std::ops::Div<S>> std::ops::Div<S> for Vector2<T> {
+    type Output = Vector2<T::Output>;
+
+    fn div(self, rhs: S) -> Self::Output {
+        Vector2 {
+            x: self.x / rhs,
+            y: self.y / rhs,
+        }
+    }
+}
+
+impl<S: Copy, T: std::ops::MulAssign<S>> std::ops::MulAssign<S> for Vector2<T> {
+    fn mul_assign(&mut self, rhs: S) {
+        self.x *= rhs;
+        self.y *= rhs;
+    }
+}
+
+impl<S: Copy, T: std::ops::DivAssign<S>> std::ops::DivAssign<S> for Vector2<T> {
+    fn div_assign(&mut self, rhs: S) {
+        self.x /= rhs;
+        self.y /= rhs;
     }
 }
 
