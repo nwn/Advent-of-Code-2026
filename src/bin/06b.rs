@@ -1,8 +1,7 @@
-use aoc_2026::common::read_lines;
-use std::collections::{HashMap, VecDeque};
+use aoc_2026::common::{Grid, read_lines};
+use std::collections::HashMap;
 
 type ID = u16;
-type Dist = u32;
 
 fn main() {
     // Build the adjacency list of the undirected, unweighted graph.
@@ -18,96 +17,72 @@ fn main() {
         }
     }
 
-    let mut corners = vec![];
-    for (&light, neighbours) in &connections {
-        if neighbours.len() == 2 {
-            corners.push(light);
+    let grid = compute_grid(connections);
+    for y in 0..grid.height() {
+        for x in 0..grid.width() {
+            print!("{} ", grid.get(x, y).unwrap());
         }
+        println!();
     }
-    assert!(corners.len() == 4, "Expected exactly 4 corners; didn't find that many");
-
-    let corner_a = corners[0];
-    // let distances_from_corner_a = shortest_paths(corner_a, &connections);
-
-    // println!("Edge 1 from {corner_a} is {:?}", compute_edge(corner_a, 0, &connections));
-
-    compute_grid(corner_a, &connections);
-
 }
 
-/// Calculate the distance from the given vertex to each other vertex in the graph.
-///
-/// This uses breadth-first search, since the edges are unweighted.
-fn shortest_paths(from: ID, graph: &HashMap<ID, Vec<ID>>) -> HashMap<ID, Dist> {
-    let mut distances = HashMap::<ID, Dist>::new();
-    let mut working_list = VecDeque::<(ID, Dist)>::from([(from, 0)]);
-    while let Some((vertex, dist)) = working_list.pop_front() {
-        if distances.insert(vertex, dist).is_some() {
-            continue;
-        }
-        for &neighbour in &graph[&vertex] {
-            if !distances.contains_key(&neighbour) {
-                working_list.push_back((neighbour, dist + 1));
-            }
-        }
-    }
-    distances
-}
+fn compute_grid(mut graph: HashMap<ID, Vec<ID>>) -> Grid<ID> {
+    let grid_size = graph.len().isqrt();
+    assert!(grid_size * grid_size == graph.len(), "Graph doesn't seem to represent a perfect square");
 
-fn compute_edge(starting_corner: ID, next_index: usize, graph: &HashMap<ID, Vec<ID>>) -> Vec<ID> {
-    let mut edge = vec![starting_corner];
-    let mut cur = graph[&starting_corner][next_index];
-    while graph[&cur].len() > 2 {
-        for &neighbour in &graph[&cur] {
-            // println!("CE: {starting_corner}, {cur}, {neighbour}");
-            // println!("    last={:?}, differs_from_last={}, neighbour_len={}", edge.last(), Some(&neighbour) != edge.last(), graph[&neighbour].len());
-            if Some(&neighbour) != edge.last() && graph[&neighbour].len() <= 3 {
-                // println!("    pushing {cur}");
-                edge.push(cur);
-                cur = neighbour;
+    let mut grid = Grid::from_data(std::iter::repeat_n(std::iter::repeat_n(0, grid_size), grid_size)).unwrap();
+
+    fn erase_edge(graph: &mut HashMap<ID, Vec<ID>>, vert_a: ID, vert_b: ID) {
+        graph.get_mut(&vert_a).unwrap().retain(|&neighbour| neighbour != vert_b);
+        graph.get_mut(&vert_b).unwrap().retain(|&neighbour| neighbour != vert_a);
+    }
+
+    // Determine the starting corner by finding a vertex with exactly 2 neighbours.
+    {
+        for (&vertex, neighbours) in &graph {
+            if neighbours.len() == 2 {
+                *grid.get_mut(0, 0).unwrap() = vertex;
                 break;
             }
         }
     }
-    edge.push(cur);
-    edge
-}
 
-fn compute_grid(starting_corner: ID, graph: &HashMap<ID, Vec<ID>>) -> Vec<Vec<ID>> {
-    let top_row = compute_edge(starting_corner, 0, graph);
-    let grid_size = top_row.len();
-
-    let mut light_coords: HashMap<ID, (i32, i32)> = top_row.iter().enumerate().map(
-        |(x, &id)| (id, (x as i32, 0))).collect();
-
-    let mut grid = vec![vec![0; grid_size]; grid_size];
-    grid[0] = top_row;
-    for y in 1..grid_size {
-        let prev_row = &grid[y - 1];
-        println!("Previous row: {prev_row:?}");
-        let mut row = vec![0; grid_size];
-
-        for (x, &id_above) in prev_row.iter().enumerate() {
-            println!("At x={x}, id_above={id_above}...");
-            let candidates: Vec<_> = graph[&id_above].iter().copied().filter(|neighbour|
-                Some(neighbour) != prev_row.get(x.wrapping_sub(1)) && Some(neighbour) !=
-                prev_row.get(x + 1) && Some(neighbour) !=
-                grid.get(y.wrapping_sub(2)).and_then(|row| row.get(x))).collect();
-            println!("  candidates = {candidates:?}");
-            assert!(candidates.len() == 1, "Found multiple candidates for next light ID");
-            let id = candidates[0];
-            row[x] = id;
+    // Compute top row by following the vertices with at most 3 edges until we reach the expected
+    // width.
+    {
+        let mut prev = *grid.get(0, 0).unwrap();
+        let mut cur = graph[&prev][0];
+        for x in 1..grid.width() {
+            *grid.get_mut(x, 0).unwrap() = cur;
+            erase_edge(&mut graph, prev, cur);
+            for &neighbour in &graph[&cur] {
+                if graph[&neighbour].len() <= 3 {
+                    prev = cur;
+                    cur = neighbour;
+                    break;
+                }
+            }
         }
-        println!("Complete row: {row:?}");
-        grid[y] = row;
     }
 
-    for row in &grid {
-        for cell in row {
-            print!("{cell} ");
+    // Compute subsequent rows by following the only remaining edge from the vertex above, erasing
+    // edges as we go.
+    for y in 1..grid.height() {
+        for x in 0..grid.width() {
+            let id_above = *grid.get(x, y - 1).unwrap();
+            assert!(graph[&id_above].len() == 1, "Vertex above still has multiple edges");
+            let id = graph[&id_above][0];
+            *grid.get_mut(x, y).unwrap() = id;
+
+            erase_edge(&mut graph, id_above, id);
+            if let Some(prev_x) = x.checked_sub(1) {
+                let id_left = *grid.get(prev_x, y).unwrap();
+                erase_edge(&mut graph, id_left, id);
+            }
         }
-        println!();
     }
+
+    assert!(graph.values().all(|neighbours| neighbours.is_empty()), "Some remaining edges leftover");
 
     grid
 }
