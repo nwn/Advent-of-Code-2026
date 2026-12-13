@@ -51,11 +51,51 @@ impl<T> Grid<T> {
         self.height
     }
 
+    fn coord_to_index(&self, x: usize, y: usize) -> Option<usize> {
+        (x < self.width && y < self.height).then(|| y * self.width + x)
+    }
+
     pub fn get(&self, x: usize, y: usize) -> Option<&T> {
-        (x < self.width && y < self.height).then(|| &self.data[y * self.width + x])
+        self.coord_to_index(x, y).map(|index| &self.data[index])
     }
 
     pub fn get_mut(&mut self, x: usize, y: usize) -> Option<&mut T> {
-        (x < self.width && y < self.height).then(|| &mut self.data[y * self.width + x])
+        self.coord_to_index(x, y).map(|index| &mut self.data[index])
+    }
+
+    pub fn flip_horizontal(&mut self) {
+        for y in 0..self.height() {
+            for x in 0..(self.width() / 2) {
+                let x_inv = self.width() - x - 1;
+                let index_a = self.coord_to_index(x, y).unwrap();
+                let index_b = self.coord_to_index(x_inv, y).unwrap();
+                self.data.swap(index_a, index_b);
+            }
+        }
+    }
+
+    pub fn flip_vertical(&mut self) {
+        for y in 0..(self.height() / 2) {
+            for x in 0..self.width() {
+                let y_inv = self.height() - y - 1;
+                let index_a = self.coord_to_index(x, y).unwrap();
+                let index_b = self.coord_to_index(x, y_inv).unwrap();
+                self.data.swap(index_a, index_b);
+            }
+        }
+    }
+}
+
+impl<T: Clone> Grid<T> {
+    pub fn flip_diagonal(&mut self) {
+        let mut new_data = vec![];
+        new_data.reserve_exact(self.data.len());
+        for x in 0..self.width() {
+            for y in 0..self.height() {
+                new_data.push(self.get(x, y).unwrap().clone());
+            }
+        }
+        std::mem::swap(&mut self.width, &mut self.height);
+        std::mem::swap(&mut self.data, &mut new_data);
     }
 }

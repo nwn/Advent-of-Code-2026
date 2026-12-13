@@ -11,13 +11,13 @@ pub struct Vector2<T> {
 }
 
 impl<T> Point2<T> {
-    pub fn new(x: T, y: T) -> Point2<T> {
+    pub const fn new(x: T, y: T) -> Point2<T> {
         Point2 { x, y }
     }
 }
 
 impl<T> Vector2<T> {
-    pub fn new(x: T, y: T) -> Vector2<T> {
+    pub const fn new(x: T, y: T) -> Vector2<T> {
         Vector2 { x, y }
     }
 }
