@@ -14,11 +14,27 @@ impl<T> Point2<T> {
     pub const fn new(x: T, y: T) -> Point2<T> {
         Point2 { x, y }
     }
+
+    pub const fn xy(self) -> Point2<T> {
+        self
+    }
+
+    pub fn yx(self) -> Point2<T> {
+        Point2 { x: self.y, y: self.x }
+    }
 }
 
 impl<T> Vector2<T> {
     pub const fn new(x: T, y: T) -> Vector2<T> {
         Vector2 { x, y }
+    }
+
+    pub const fn xy(self) -> Vector2<T> {
+        self
+    }
+
+    pub fn yx(self) -> Vector2<T> {
+        Vector2 { x: self.y, y: self.x }
     }
 }
 
@@ -53,6 +69,20 @@ impl<S, T: std::ops::Add<S>> std::ops::Add<Vector2<S>> for Point2<T> {
             x: self.x + rhs.x,
             y: self.y + rhs.y,
         }
+    }
+}
+
+impl<S, T: std::ops::AddAssign<S>> std::ops::AddAssign<Vector2<S>> for Point2<T> {
+    fn add_assign(&mut self, rhs: Vector2<S>) {
+        self.x += rhs.x;
+        self.y += rhs.y;
+    }
+}
+
+impl<S, T: std::ops::SubAssign<S>> std::ops::SubAssign<Vector2<S>> for Point2<T> {
+    fn sub_assign(&mut self, rhs: Vector2<S>) {
+        self.x -= rhs.x;
+        self.y -= rhs.y;
     }
 }
 
@@ -97,6 +127,20 @@ impl<S, T: std::ops::Sub<S>> std::ops::Sub<Vector2<S>> for Vector2<T> {
             x: self.x - rhs.x,
             y: self.y - rhs.y,
         }
+    }
+}
+
+impl<S, T: std::ops::AddAssign<S>> std::ops::AddAssign<Vector2<S>> for Vector2<T> {
+    fn add_assign(&mut self, rhs: Vector2<S>) {
+        self.x += rhs.x;
+        self.y += rhs.y;
+    }
+}
+
+impl<S, T: std::ops::SubAssign<S>> std::ops::SubAssign<Vector2<S>> for Vector2<T> {
+    fn sub_assign(&mut self, rhs: Vector2<S>) {
+        self.x -= rhs.x;
+        self.y -= rhs.y;
     }
 }
 
