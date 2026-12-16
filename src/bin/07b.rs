@@ -3,7 +3,7 @@ use aoc_2026::common::geometry;
 use std::collections::{HashMap, HashSet, hash_map::Entry};
 use std::rc::Rc;
 
-type Num = i32;
+type Num = i64;
 type ID = Rc<str>;
 type Point2 = geometry::Point2<Num>;
 type Vector2 = geometry::Vector2<Num>;
@@ -14,7 +14,7 @@ struct Equation {
     constant: Num,
 }
 
-const TARGET_ID: &'static str = "SHOVEL";
+const TARGET_ID: &'static str = "X";
 
 fn main() {
     let mut variable_indices = HashMap::<ID, usize>::new();
@@ -122,8 +122,6 @@ fn main() {
         println!("  {var}: {eqs:?}");
     }
 
-    let mut prev_pivot_var_coeff = 1;
-
     let mut pivoted_rows = HashSet::new();
 
     for pivot_var in 0..(variable_indices.len() * 2) {
@@ -174,18 +172,16 @@ fn main() {
 
                 // Calculate the value by which to update the elimination row according to Bareiss'
                 // algorithm. This guarantees that we don't lose any accuracy during integer
-                // division, although it can cause the coefficients to grow very large.
-                let num = pivot_coeff_pivot * elim_coeff_col - elim_coeff_pivot * pivot_coeff_col;
-                let prev_pivot_var_coeff = 1;
-                let denom = prev_pivot_var_coeff;
-                let quotient = num / denom;
-                // assert!(num % denom == 0, "Remainder of division in Bareiss' algorithm should be 0");
-                println!("    Result is {quotient} = (pivot_coeff_pivot * elim_coeff_col - elim_coeff_pivot * pivot_coeff_col) / prev_pivot_var_coeff = ({pivot_coeff_pivot} * {elim_coeff_col} - {elim_coeff_pivot} * {pivot_coeff_col}) / {prev_pivot_var_coeff}");
+                // division, although it can cause the coefficients to grow very large since we
+                // don't perform the usual division. Instead, we calculate the GCD below to reduce
+                // the entire row.
+                let new_coeff = pivot_coeff_pivot * elim_coeff_col - elim_coeff_pivot * pivot_coeff_col;
+                println!("    Result is {new_coeff} = (pivot_coeff_pivot * elim_coeff_col - elim_coeff_pivot * pivot_coeff_col) = ({pivot_coeff_pivot} * {elim_coeff_col} - {elim_coeff_pivot} * {pivot_coeff_col})");
 
                 // Update the coefficient entry in elim_row and the set of equations involving this
                 // column.
-                if quotient != 0 {
-                    if elim_row.coefficients.insert(col, quotient).is_none() {
+                if new_coeff != 0 {
+                    if elim_row.coefficients.insert(col, new_coeff).is_none() {
                         equations_involving_variable.get_mut(&col).unwrap().push(elim_row_idx);
                     }
                 } else {
@@ -201,25 +197,31 @@ fn main() {
                 let elim_constant = elim_row.constant;
                 println!("    Updating constant within row {elim_row_idx}; prior value is {elim_constant} and the equivalent one in the pivot row is {pivot_constant}");
 
-                // Calculate the value by which to update the elimination row according to Bareiss'
-                // algorithm. This guarantees that we don't lose any accuracy during integer
-                // division, although it can cause the coefficients to grow very large.
-                let num = pivot_coeff_pivot * elim_constant - elim_coeff_pivot * pivot_constant;
-                let prev_pivot_var_coeff = 1;
-                let denom = prev_pivot_var_coeff;
-                let quotient = num / denom;
-                // assert!(num % denom == 0, "Remainder of division in Bareiss' algorithm should be 0");
-                // println!("    Result is {quotient}");
-                println!("    Result is {quotient} = (pivot_coeff_pivot * elim_constant - elim_coeff_pivot * pivot_constant) / prev_pivot_var_coeff = ({pivot_coeff_pivot} * {elim_constant} - {elim_coeff_pivot} * {pivot_constant}) / {prev_pivot_var_coeff}");
+                let new_coeff = pivot_coeff_pivot * elim_constant - elim_coeff_pivot * pivot_constant;
+                println!("    Result is {new_coeff} = (pivot_coeff_pivot * elim_constant - elim_coeff_pivot * pivot_constant) = ({pivot_coeff_pivot} * {elim_constant} - {elim_coeff_pivot} * {pivot_constant}");
 
                 // Update the coefficient entry in elim_row and the set of equations involving this
                 // column.
-                elim_row.constant = quotient;
+                elim_row.constant = new_coeff;
             }
             println!("  Done updating row {elim_row_idx}: {elim_row:?}");
-        }
 
-        prev_pivot_var_coeff = pivot_coeff_pivot;
+            let divisor = gcd_many(elim_row.coefficients.values().copied().chain(std::iter::once(elim_row.constant)));
+            println!("    Divisor = {divisor}");
+            if divisor > 1 {
+                elim_row.coefficients.values_mut().for_each(|coeff| *coeff /= divisor);
+                elim_row.constant /= divisor;
+            }
+            if elim_row.coefficients.len() == 1 {
+                let coeff = elim_row.coefficients.values_mut().next().unwrap();
+                if *coeff < 0 {
+                    *coeff *= -1;
+                    elim_row.constant *= -1;
+                }
+            }
+
+            println!("  Done reducing row {elim_row_idx}: {elim_row:?}");
+        }
     }
 
     println!("There are {} equations", equations.len());
@@ -240,4 +242,41 @@ fn main() {
     }
 
     println!("Target indices: {target_x_idx},{target_y_idx}");
+    let target_equation_x = &equations_involving_variable[&target_x_idx];
+    assert!(target_equation_x.len() == 1);
+    let target_equation_x = &equations[target_equation_x[0]];
+    assert!(target_equation_x.coefficients.len() == 1);
+    let target_x = target_equation_x.constant;
+
+    let target_equation_y = &equations_involving_variable[&target_y_idx];
+    assert!(target_equation_y.len() == 1);
+    let target_equation_y = &equations[target_equation_y[0]];
+    assert!(target_equation_y.coefficients.len() == 1);
+    let target_y = target_equation_y.constant;
+    println!("{target_x},{target_y}");
+}
+
+fn divide_exact(num: Num, denom: Num) -> Num {
+    let quotient = num / denom;
+    let remainder = num % denom;
+    if remainder != 0 {
+        panic!("Got non-zero remainder in division {num} / {denom} = {quotient} (rem {remainder})");
+    } else {
+        quotient
+    }
+}
+
+fn gcd(mut a: Num, mut b: Num) -> Num {
+    a = a.abs();
+    b = b.abs();
+    while b != 0 {
+        let r = a % b;
+        a = b;
+        b = r;
+    }
+    a
+}
+
+fn gcd_many(values: impl Iterator<Item = Num>) -> Num {
+    values.fold(0, gcd)
 }
