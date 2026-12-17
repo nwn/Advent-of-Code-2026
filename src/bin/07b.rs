@@ -3,13 +3,12 @@ use aoc_2026::common::geometry;
 use std::collections::{HashMap, HashSet, hash_map::Entry};
 
 type Num = i64;
-type Point2 = geometry::Point2<Num>;
 type Vector2 = geometry::Vector2<Num>;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Equation {
     coefficients: HashMap<usize, Num>,
-    constant: Num,
+    constant: Vector2,
 }
 
 const TARGET_ID: &'static str = "X";
@@ -18,7 +17,7 @@ fn main() {
     let mut variable_indices = HashMap::<String, usize>::new();
 
     let mut create_variable_index = |id: &str| {
-        let index_candidate = 2 * variable_indices.len();
+        let index_candidate = variable_indices.len();
         let occupied_entry = match variable_indices.entry(String::from(id)) {
             Entry::Vacant(entry) => {
                 entry.insert_entry(index_candidate)
@@ -27,8 +26,7 @@ fn main() {
                 entry
             }
         };
-        let index = *occupied_entry.get();
-        (index, index + 1)
+        *occupied_entry.get()
     };
 
     let mut equations = Vec::<Equation>::new();
@@ -37,61 +35,43 @@ fn main() {
         let words: Vec<_> = line.split_whitespace().collect();
         match words.as_slice() {
             [id, "is", "at", coord] => {
-                let (x_idx, y_idx) = create_variable_index(id);
+                let idx = create_variable_index(id);
                 let coords = coord.split_once(',').unwrap();
-                let literal = Point2 {
+                let literal = Vector2 {
                     x: coords.0.parse().unwrap(),
                     y: coords.1.parse().unwrap(),
                 };
-                equations_involving_variable.entry(x_idx).or_default().push(equations.len());
+                equations_involving_variable.entry(idx).or_default().push(equations.len());
                 equations.push(Equation {
-                    coefficients: HashMap::from_iter([(x_idx, 1)]),
-                    constant: literal.x,
-                });
-                equations_involving_variable.entry(y_idx).or_default().push(equations.len());
-                equations.push(Equation {
-                    coefficients: HashMap::from_iter([(y_idx, 1)]),
-                    constant: literal.y,
+                    coefficients: HashMap::from_iter([(idx, 1)]),
+                    constant: literal,
                 });
             }
             [id, "is", delta, "from", other_id] => {
-                let (lhs_x_idx, lhs_y_idx) = create_variable_index(id);
-                let (other_x_idx, other_y_idx) = create_variable_index(other_id);
+                let lhs_idx = create_variable_index(id);
+                let other_idx = create_variable_index(other_id);
                 let delta = delta.split_once(',').unwrap();
                 let offset = Vector2 {
                     x: delta.0.parse().unwrap(),
                     y: delta.1.parse().unwrap(),
                 };
-                equations_involving_variable.entry(lhs_x_idx).or_default().push(equations.len());
-                equations_involving_variable.entry(other_x_idx).or_default().push(equations.len());
+                equations_involving_variable.entry(lhs_idx).or_default().push(equations.len());
+                equations_involving_variable.entry(other_idx).or_default().push(equations.len());
                 equations.push(Equation {
-                    coefficients: HashMap::from_iter([(lhs_x_idx, 1), (other_x_idx, -1)]),
-                    constant: offset.x,
-                });
-                equations_involving_variable.entry(lhs_y_idx).or_default().push(equations.len());
-                equations_involving_variable.entry(other_y_idx).or_default().push(equations.len());
-                equations.push(Equation {
-                    coefficients: HashMap::from_iter([(lhs_y_idx, 1), (other_y_idx, -1)]),
-                    constant: offset.y,
+                    coefficients: HashMap::from_iter([(lhs_idx, 1), (other_idx, -1)]),
+                    constant: offset,
                 });
             }
             [id, "is", "between", first_id, "and", second_id] => {
-                let (lhs_x_idx, lhs_y_idx) = create_variable_index(id);
-                let (first_x_idx, first_y_idx) = create_variable_index(first_id);
-                let (second_x_idx, second_y_idx) = create_variable_index(second_id);
-                equations_involving_variable.entry(lhs_x_idx).or_default().push(equations.len());
-                equations_involving_variable.entry(first_x_idx).or_default().push(equations.len());
-                equations_involving_variable.entry(second_x_idx).or_default().push(equations.len());
+                let lhs_idx = create_variable_index(id);
+                let first_idx = create_variable_index(first_id);
+                let second_idx = create_variable_index(second_id);
+                equations_involving_variable.entry(lhs_idx).or_default().push(equations.len());
+                equations_involving_variable.entry(first_idx).or_default().push(equations.len());
+                equations_involving_variable.entry(second_idx).or_default().push(equations.len());
                 equations.push(Equation {
-                    coefficients: HashMap::from_iter([(lhs_x_idx, 2), (first_x_idx, -1), (second_x_idx, -1)]),
-                    constant: 0,
-                });
-                equations_involving_variable.entry(lhs_y_idx).or_default().push(equations.len());
-                equations_involving_variable.entry(first_y_idx).or_default().push(equations.len());
-                equations_involving_variable.entry(second_y_idx).or_default().push(equations.len());
-                equations.push(Equation {
-                    coefficients: HashMap::from_iter([(lhs_y_idx, 2), (first_y_idx, -1), (second_y_idx, -1)]),
-                    constant: 0,
+                    coefficients: HashMap::from_iter([(lhs_idx, 2), (first_idx, -1), (second_idx, -1)]),
+                    constant: Vector2::zero(),
                 });
             }
             _ => {
@@ -99,10 +79,10 @@ fn main() {
             }
         }
     }
-    let (target_x_idx, target_y_idx) = create_variable_index(TARGET_ID);
+    let target_idx = create_variable_index(TARGET_ID);
 
     let mut pivoted_rows = HashSet::new();
-    for pivot_var in 0..(variable_indices.len() * 2) {
+    for pivot_var in 0..variable_indices.len() {
         // Sort the rows containing the given variable by number of populated columns (excluding
         // rows we have already pivoted on). The least populous that hasn't previously served as a
         // pivot will be our pivot row, which we use to eliminate the given variable from all
@@ -158,13 +138,13 @@ fn main() {
                 let pivot_constant = pivot_row.constant;
                 let elim_constant = elim_row.constant;
 
-                let new_constant = pivot_coeff_pivot * elim_constant - elim_coeff_pivot * pivot_constant;
+                let new_constant = elim_constant * pivot_coeff_pivot  - pivot_constant * elim_coeff_pivot;
 
                 // Update the constant entry in elim_row.
                 elim_row.constant = new_constant;
             }
 
-            let divisor = gcd_many(elim_row.coefficients.values().copied().chain(std::iter::once(elim_row.constant)));
+            let divisor = gcd_many(elim_row.coefficients.values().copied().chain([elim_row.constant.x, elim_row.constant.y]));
             if divisor > 1 {
                 elim_row.coefficients.values_mut().for_each(|coeff| *coeff /= divisor);
                 elim_row.constant = divide_exact(elim_row.constant, divisor);
@@ -179,31 +159,31 @@ fn main() {
         }
     }
 
-    let equations_relevant_to_target_x = &equations_involving_variable[&target_x_idx];
-    let &[target_equation_idx_x] = equations_relevant_to_target_x.as_slice() else {
-        panic!("Expected exactly 1 relevant equation, found {}", equations_relevant_to_target_x.len());
+    let equations_relevant_to_target = &equations_involving_variable[&target_idx];
+    let &[target_equation_idx] = equations_relevant_to_target.as_slice() else {
+        panic!("Expected exactly 1 relevant equation, found {}", equations_relevant_to_target.len());
     };
-    let target_equation_x = &equations[target_equation_idx_x];
-    assert!(target_equation_x.coefficients.len() == 1);
-    assert!(target_equation_x.coefficients.iter().eq(std::iter::once((&target_x_idx, &1))));
-    let target_x = target_equation_x.constant;
+    let target_equation = &equations[target_equation_idx];
+    assert!(target_equation.coefficients.len() == 1);
+    assert!(target_equation.coefficients.iter().eq(std::iter::once((&target_idx, &1))));
+    let target = target_equation.constant;
 
-    let equations_relevant_to_target_y = &equations_involving_variable[&target_y_idx];
-    let &[target_equation_idx_y] = equations_relevant_to_target_y.as_slice() else {
-        panic!("Expected exactly 1 relevant equation, found {}", equations_relevant_to_target_y.len());
-    };
-    let target_equation_y = &equations[target_equation_idx_y];
-    assert!(target_equation_y.coefficients.iter().eq(std::iter::once((&target_y_idx, &1))));
-    let target_y = target_equation_y.constant;
-
-    println!("{target_x},{target_y}");
+    println!("{},{}", target.x, target.y);
 }
 
-fn divide_exact(num: Num, denom: Num) -> Num {
+fn divide_exact<Num, Denom>(num: Num, denom: Denom) -> Num
+where
+    Num: std::ops::Div<Denom, Output = Num>
+        + std::ops::Rem<Denom, Output = Num>
+        + Default
+        + PartialEq
+        + Copy,
+    Denom: Copy,
+{
     let quotient = num / denom;
     let remainder = num % denom;
-    if remainder != 0 {
-        panic!("Got non-zero remainder in division {num} / {denom} = {quotient} (rem {remainder})");
+    if remainder != Num::default() {
+        panic!("Got non-zero remainder in exact division");
     } else {
         quotient
     }

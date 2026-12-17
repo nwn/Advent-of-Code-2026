@@ -166,6 +166,17 @@ impl<S: Copy, T: std::ops::Div<S>> std::ops::Div<S> for Vector2<T> {
     }
 }
 
+impl<S: Copy, T: std::ops::Rem<S>> std::ops::Rem<S> for Vector2<T> {
+    type Output = Vector2<T::Output>;
+
+    fn rem(self, rhs: S) -> Self::Output {
+        Vector2 {
+            x: self.x % rhs,
+            y: self.y % rhs,
+        }
+    }
+}
+
 impl<S: Copy, T: std::ops::MulAssign<S>> std::ops::MulAssign<S> for Vector2<T> {
     fn mul_assign(&mut self, rhs: S) {
         self.x *= rhs;
@@ -177,6 +188,13 @@ impl<S: Copy, T: std::ops::DivAssign<S>> std::ops::DivAssign<S> for Vector2<T> {
     fn div_assign(&mut self, rhs: S) {
         self.x /= rhs;
         self.y /= rhs;
+    }
+}
+
+impl<S: Copy, T: std::ops::RemAssign<S>> std::ops::RemAssign<S> for Vector2<T> {
+    fn rem_assign(&mut self, rhs: S) {
+        self.x %= rhs;
+        self.y %= rhs;
     }
 }
 
