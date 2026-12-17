@@ -1,10 +1,8 @@
 use aoc_2026::common::read_lines;
 use aoc_2026::common::geometry;
 use std::collections::{HashMap, HashSet, hash_map::Entry};
-use std::rc::Rc;
 
 type Num = i64;
-type ID = Rc<str>;
 type Point2 = geometry::Point2<Num>;
 type Vector2 = geometry::Vector2<Num>;
 
@@ -17,11 +15,11 @@ struct Equation {
 const TARGET_ID: &'static str = "X";
 
 fn main() {
-    let mut variable_indices = HashMap::<ID, usize>::new();
+    let mut variable_indices = HashMap::<String, usize>::new();
 
     let mut create_variable_index = |id: &str| {
         let index_candidate = 2 * variable_indices.len();
-        let occupied_entry = match variable_indices.entry(ID::from(id)) {
+        let occupied_entry = match variable_indices.entry(String::from(id)) {
             Entry::Vacant(entry) => {
                 entry.insert_entry(index_candidate)
             }
@@ -35,9 +33,7 @@ fn main() {
 
     let mut equations = Vec::<Equation>::new();
     let mut equations_involving_variable = HashMap::<usize, Vec<usize>>::new();
-    println!("Raw equations:");
     for line in read_lines() {
-        println!("  {line}");
         let words: Vec<_> = line.split_whitespace().collect();
         match words.as_slice() {
             [id, "is", "at", coord] => {
@@ -105,28 +101,8 @@ fn main() {
     }
     let (target_x_idx, target_y_idx) = create_variable_index(TARGET_ID);
 
-    println!("Variable to index mapping:");
-    for (var, idx) in &variable_indices {
-        println!("    {var} -> {idx}");
-    }
-
-    println!("There are {} equations", equations.len());
-    for eq in &equations {
-        println!("    {eq:?}");
-    }
-
-    println!("There are {} variables", variable_indices.len());
-
-    println!("Equations involving...");
-    for (var, eqs) in &equations_involving_variable {
-        println!("  {var}: {eqs:?}");
-    }
-
     let mut pivoted_rows = HashSet::new();
-
     for pivot_var in 0..(variable_indices.len() * 2) {
-        println!("Variable {pivot_var}");
-
         // Sort the rows containing the given variable by number of populated columns (excluding
         // rows we have already pivoted on). The least populous that hasn't previously served as a
         // pivot will be our pivot row, which we use to eliminate the given variable from all
@@ -137,20 +113,11 @@ fn main() {
             if let Some(idx) = relevant_rows.iter().position(|row_idx| !pivoted_rows.contains(row_idx)) {
                 relevant_rows.remove(idx)
             } else {
-                println!("  Variable {pivot_var} is free!");
+                // The chosen pivot is a free variable
                 continue;
             }
         };
 
-        println!("  Pivot equation is:");
-        println!("    [{pivot_row_idx}] {:?}", equations[pivot_row_idx]);
-        println!("  Relevant equations are:");
-        for cr in &*relevant_rows {
-            println!("  - [{cr}] {:?}", equations[*cr]);
-        }
-
-        println!("  Pivot is row {pivot_row_idx}");
-        println!("  Rows to update: {relevant_rows:?}");
         pivoted_rows.insert(pivot_row_idx);
         let pivot_coeff_pivot = equations[pivot_row_idx].coefficients[&pivot_var];
 
@@ -158,8 +125,6 @@ fn main() {
             let [pivot_row, elim_row] = equations
                 .get_disjoint_mut([pivot_row_idx, elim_row_idx])
                 .expect("Pivot and elimination rows should be distinct");
-            println!("  Updating row {elim_row_idx}: {elim_row:?}");
-            println!("  (Pivot row is {pivot_row:?})");
             let elim_coeff_pivot = elim_row.coefficients[&pivot_var];
 
             let mut columns_to_update: Vec<_> = pivot_row.coefficients.keys().chain(elim_row.coefficients.keys()).copied().collect();
@@ -168,7 +133,6 @@ fn main() {
             for col in columns_to_update {
                 let pivot_coeff_col = pivot_row.coefficients.get(&col).copied().unwrap_or(0);
                 let elim_coeff_col = elim_row.coefficients.get(&col).copied().unwrap_or(0);
-                println!("    Updating entry {col} within row {elim_row_idx}; prior value is {elim_coeff_col} and the equivalent one in the pivot row is {pivot_coeff_col}");
 
                 // Calculate the value by which to update the elimination row according to Bareiss'
                 // algorithm. This guarantees that we don't lose any accuracy during integer
@@ -176,7 +140,6 @@ fn main() {
                 // don't perform the usual division. Instead, we calculate the GCD below to reduce
                 // the entire row.
                 let new_coeff = pivot_coeff_pivot * elim_coeff_col - elim_coeff_pivot * pivot_coeff_col;
-                println!("    Result is {new_coeff} = (pivot_coeff_pivot * elim_coeff_col - elim_coeff_pivot * pivot_coeff_col) = ({pivot_coeff_pivot} * {elim_coeff_col} - {elim_coeff_pivot} * {pivot_coeff_col})");
 
                 // Update the coefficient entry in elim_row and the set of equations involving this
                 // column.
@@ -186,7 +149,6 @@ fn main() {
                     }
                 } else {
                     if elim_row.coefficients.remove(&col).is_some() {
-                        // TODO: Remove elim_row_idx from equations_involving_variable[col]
                         equations_involving_variable.get_mut(&col).unwrap().retain(|&row_idx| row_idx != elim_row_idx);
                     }
                 }
@@ -195,22 +157,17 @@ fn main() {
             {
                 let pivot_constant = pivot_row.constant;
                 let elim_constant = elim_row.constant;
-                println!("    Updating constant within row {elim_row_idx}; prior value is {elim_constant} and the equivalent one in the pivot row is {pivot_constant}");
 
-                let new_coeff = pivot_coeff_pivot * elim_constant - elim_coeff_pivot * pivot_constant;
-                println!("    Result is {new_coeff} = (pivot_coeff_pivot * elim_constant - elim_coeff_pivot * pivot_constant) = ({pivot_coeff_pivot} * {elim_constant} - {elim_coeff_pivot} * {pivot_constant}");
+                let new_constant = pivot_coeff_pivot * elim_constant - elim_coeff_pivot * pivot_constant;
 
-                // Update the coefficient entry in elim_row and the set of equations involving this
-                // column.
-                elim_row.constant = new_coeff;
+                // Update the constant entry in elim_row.
+                elim_row.constant = new_constant;
             }
-            println!("  Done updating row {elim_row_idx}: {elim_row:?}");
 
             let divisor = gcd_many(elim_row.coefficients.values().copied().chain(std::iter::once(elim_row.constant)));
-            println!("    Divisor = {divisor}");
             if divisor > 1 {
                 elim_row.coefficients.values_mut().for_each(|coeff| *coeff /= divisor);
-                elim_row.constant /= divisor;
+                elim_row.constant = divide_exact(elim_row.constant, divisor);
             }
             if elim_row.coefficients.len() == 1 {
                 let coeff = elim_row.coefficients.values_mut().next().unwrap();
@@ -219,40 +176,26 @@ fn main() {
                     elim_row.constant *= -1;
                 }
             }
-
-            println!("  Done reducing row {elim_row_idx}: {elim_row:?}");
         }
     }
 
-    println!("There are {} equations", equations.len());
-    for eq in &equations {
-        println!("    {eq:?}");
-    }
-
-    println!("Final variable values:");
-    for (var, idx) in &variable_indices {
-        println!("  {var} -> {idx}");
-        let equations_x = equations_involving_variable[idx].iter().map(|eq_idx| &equations[*eq_idx]).collect::<Vec<_>>();
-        println!("    Equations involving the x coord: {:?}", equations_x);
-        let x = equations_x.first().unwrap().constant;
-        let equations_y = equations_involving_variable[&(idx + 1)].iter().map(|eq_idx| &equations[*eq_idx]).collect::<Vec<_>>();
-        println!("    Equations involving the y coord: {:?}", equations_y);
-        let y = equations_y.first().unwrap().constant;
-        println!("    Final value: {x},{y}");
-    }
-
-    println!("Target indices: {target_x_idx},{target_y_idx}");
-    let target_equation_x = &equations_involving_variable[&target_x_idx];
-    assert!(target_equation_x.len() == 1);
-    let target_equation_x = &equations[target_equation_x[0]];
+    let equations_relevant_to_target_x = &equations_involving_variable[&target_x_idx];
+    let &[target_equation_idx_x] = equations_relevant_to_target_x.as_slice() else {
+        panic!("Expected exactly 1 relevant equation, found {}", equations_relevant_to_target_x.len());
+    };
+    let target_equation_x = &equations[target_equation_idx_x];
     assert!(target_equation_x.coefficients.len() == 1);
+    assert!(target_equation_x.coefficients.iter().eq(std::iter::once((&target_x_idx, &1))));
     let target_x = target_equation_x.constant;
 
-    let target_equation_y = &equations_involving_variable[&target_y_idx];
-    assert!(target_equation_y.len() == 1);
-    let target_equation_y = &equations[target_equation_y[0]];
-    assert!(target_equation_y.coefficients.len() == 1);
+    let equations_relevant_to_target_y = &equations_involving_variable[&target_y_idx];
+    let &[target_equation_idx_y] = equations_relevant_to_target_y.as_slice() else {
+        panic!("Expected exactly 1 relevant equation, found {}", equations_relevant_to_target_y.len());
+    };
+    let target_equation_y = &equations[target_equation_idx_y];
+    assert!(target_equation_y.coefficients.iter().eq(std::iter::once((&target_y_idx, &1))));
     let target_y = target_equation_y.constant;
+
     println!("{target_x},{target_y}");
 }
 
